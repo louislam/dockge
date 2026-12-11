@@ -288,10 +288,21 @@ function copyYAMLCommentsItems(items: any, srcItems: any) {
     }
 }
 
+export interface DockerPortObject {
+    target? : number | string;
+    published? : number | string;
+    host_ip? : string;
+    protocol? : string;
+    mode? : string;
+    name? : string;
+    app_protocol? : string;
+}
+
 /**
  * Possible Inputs:
  * ports:
  *   - "3000"
+ *   - 3000
  *   - "3000-3005"
  *   - "8000:8000"
  *   - "9090-9091:8080-8081"
@@ -301,14 +312,38 @@ function copyYAMLCommentsItems(items: any, srcItems: any) {
  *   - "127.0.0.1:5000-5010:5000-5010"
  *   - "0.0.0.0:8080->8080/tcp"
  *   - "6060:6060/udp"
- * @param input
- * @param hostname
+ *   - { target: 30432, published: 30432, protocol: "tcp", mode: "ingress" }
+ * @param input Port mapping in short string, numeric, or Compose long-syntax object form
+ * @param hostname Default hostname when no host_ip is specified
  */
-export function parseDockerPort(input : string, hostname : string) {
+export function parseDockerPort(input : string | number | DockerPortObject, hostname : string) {
     let port;
     let display;
+    let inputStr : string;
 
-    const parts = input.split("/");
+    if (typeof input === "string") {
+        inputStr = input;
+    } else if (typeof input === "number") {
+        inputStr = String(input);
+    } else if (input && typeof input === "object") {
+        const published = input.published !== undefined && input.published !== null ? String(input.published) : "";
+        const target = input.target !== undefined && input.target !== null ? String(input.target) : "";
+        let mapping = "";
+
+        if (published && target) {
+            mapping = input.host_ip ? `${input.host_ip}:${published}:${target}` : `${published}:${target}`;
+        } else if (published) {
+            mapping = input.host_ip ? `${input.host_ip}:${published}:${published}` : published;
+        } else {
+            mapping = target;
+        }
+
+        inputStr = input.protocol ? `${mapping}/${input.protocol}` : mapping;
+    } else {
+        inputStr = "";
+    }
+
+    const parts = inputStr.split("/");
     let part1 = parts[0];
     let protocol = parts[1] || "tcp";
 
