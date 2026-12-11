@@ -1,7 +1,7 @@
 /*
  * Common utilities for backend and frontend
  */
-import yaml, { Document, Pair, Scalar } from "yaml";
+import yaml, { Document, isCollection, isPair, isScalar } from "yaml";
 import { DotenvParseOutput } from "dotenv";
 
 // Init dayjs
@@ -393,38 +393,25 @@ export function envsubst(string : string, variables : LooseObject) : string {
 export function envsubstYAML(content : string, env : DotenvParseOutput) : string {
     const doc = yaml.parseDocument(content);
     if (doc.contents) {
-        // @ts-ignore
-        for (const item of doc.contents.items) {
-            traverseYAML(item, env);
-        }
+        traverseYAML(doc.contents, env);
     }
     return doc.toString();
 }
 
 /**
- * Used for envsubstYAML(...)
- * @param pair
- * @param env
+ * Recursively traverse a YAML AST node and substitute environment variables in string scalars.
+ * @param node YAML AST node to traverse
+ * @param env Environment variables
  */
-function traverseYAML(pair : Pair, env : DotenvParseOutput) : void {
-    // @ts-ignore
-    if (pair.value && pair.value.items) {
-        // @ts-ignore
-        for (const item of pair.value.items) {
-            if (item instanceof Pair) {
-                traverseYAML(item, env);
-            } else if (item instanceof Scalar) {
-                let value = item.value as unknown;
-
-                if (typeof(value) === "string") {
-                    item.value = envsubst(value, env);
-                }
-            }
+function traverseYAML(node : unknown, env : DotenvParseOutput) : void {
+    if (isPair(node)) {
+        traverseYAML(node.value, env);
+    } else if (isCollection(node)) {
+        for (const item of node.items) {
+            traverseYAML(item, env);
         }
-    // @ts-ignore
-    } else if (pair.value && typeof(pair.value.value) === "string") {
-        // @ts-ignore
-        pair.value.value = envsubst(pair.value.value, env);
+    } else if (isScalar(node) && typeof(node.value) === "string") {
+        node.value = envsubst(node.value, env);
     }
 }
 
