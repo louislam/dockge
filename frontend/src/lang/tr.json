@@ -134,5 +134,6 @@
     "ConsoleNotEnabledMSG3": "Risklerin farkındaysanız, ortam değişkenlerinde <code>DOCKGE_ENABLE_CONSOLE=true</code> ayarını yaparak bu özelliği etkinleştirebilirsiniz.",
     "confirmLeaveStack": "Şu anda bir yığını düzenliyorsunuz. Ayrılmak istediğinize emin misiniz?",
     "ConsoleNotEnabledMSG1": "Konsol, bu Web Arayüzü üzerinden Dockge konteyneri içerisinde <code>docker</code> ve <code>rm</code> gibi komutları çalıştırmanızı sağlayan güçlü bir araçtır.",
-    "ConsoleNotEnabledMSG2": "Bu Dockge konteyneri ana makinenin Docker Arka plan hizmetine bağlandığı için tehlikeli olabilir. Ayrıca Dockge, <code>rm -rf</code> gibi komutlarla devre dışı kalabilir"
+    "ConsoleNotEnabledMSG2": "Bu Dockge konteyneri ana makinenin Docker Arka plan hizmetine bağlandığı için tehlikeli olabilir. Ayrıca Dockge, <code>rm -rf</code> gibi komutlarla devre dışı kalabilir",
+    "GlobalEnv": "Global .env"
 }
