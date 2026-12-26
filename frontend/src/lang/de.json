@@ -135,5 +135,6 @@
     "ConsoleNotEnabledMSG2": "Es könnte gefährlich sein, da dieser Dockge-Container mit dem Docker-Daemon des Hosts verbunden ist. Außerdem könnte Dockge durch Befehle wie <code>rm -rf</code> gelöscht werden.",
     "ConsoleNotEnabledMSG3": "Wenn du das Risiko verstehst, kannst du es aktivieren, indem du Umgebungsvariable auf <code>DOCKGE_ENABLE_CONSOLE=true</code> setzt.",
     "confirmLeaveStack": "Du bearbeitest gerade einen Stack. Möchtest du wirklich verlassen?",
-    "GlobalEnv": "Globale .env"
+    "GlobalEnv": "Globale .env",
+    "CPU": "CPU"
 }
