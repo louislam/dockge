@@ -231,13 +231,21 @@ export class Stack {
 
     async updateStatus() {
         let statusList = await Stack.getStatusList();
-        let status = statusList.get(this.name);
+        let status = statusList.get(this.name) ?? statusList.get(Stack.sanitizeComposeProjectName(this.name));
 
         if (status) {
             this._status = status;
         } else {
             this._status = UNKNOWN;
         }
+    }
+
+    /**
+     * Normalize a stack directory name the same way Docker Compose sanitizes project names
+     * (lowercase, strip characters outside [a-z0-9_-], strip leading non-alphanumeric chars).
+     */
+    static sanitizeComposeProjectName(name : string) : string {
+        return name.toLowerCase().replace(/[^a-z0-9_-]/g, "").replace(/^[^a-z0-9]+/, "");
     }
 
     /**
@@ -309,8 +317,31 @@ export class Stack {
 
         let composeList = JSON.parse(res.stdout.toString());
 
+        let stackByPath = new Map<string, Stack>();
+        let stackBySanitizedName = new Map<string, Stack>();
+        for (let managed of stackList.values()) {
+            if (managed.isManagedByDockge) {
+                stackByPath.set(path.resolve(managed.path), managed);
+                let sanitized = this.sanitizeComposeProjectName(managed.name);
+                if (sanitized && !stackBySanitizedName.has(sanitized)) {
+                    stackBySanitizedName.set(sanitized, managed);
+                }
+            }
+        }
+
         for (let composeStack of composeList) {
             let stack = stackList.get(composeStack.Name);
+
+            if (!stack && typeof composeStack.ConfigFiles === "string" && composeStack.ConfigFiles.length > 0) {
+                let firstConfigFile = composeStack.ConfigFiles.split(",")[0].trim();
+                if (firstConfigFile) {
+                    stack = stackByPath.get(path.resolve(path.dirname(firstConfigFile)));
+                }
+            }
+
+            if (!stack) {
+                stack = stackBySanitizedName.get(composeStack.Name);
+            }
 
             // This stack probably is not managed by Dockge, but we still want to show it
             if (!stack) {
