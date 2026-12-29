@@ -93,7 +93,7 @@ You can use Vue.js devtools Chrome extension for debugging.
 ### Build the frontend
 
 ```bash
-npm run build
+npm run build:frontend
 ```
 
 ## Database Migration
