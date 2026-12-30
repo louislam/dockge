@@ -18,10 +18,11 @@ import "vue-toastification/dist/index.css";
 import "@xterm/xterm/css/xterm.css";
 import "./styles/main.scss";
 
-// Minxins
+// Mixins
 import socket from "./mixins/socket";
 import lang from "./mixins/lang";
 import theme from "./mixins/theme";
+import mobile from "./mixins/mobile";
 
 // Set Title
 document.title = document.title + " - " + location.host;
@@ -48,6 +49,7 @@ function rootApp() {
             socket,
             lang,
             theme,
+            mobile,
         ],
         data() {
             return {

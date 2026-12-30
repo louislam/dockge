@@ -84,6 +84,57 @@
             </ul>
         </header>
 
+        <!-- Mobile header -->
+        <header v-if="$root.isMobile" class="d-flex justify-content-between align-items-center py-2 px-3 mb-3 border-bottom mobile-header">
+            <router-link to="/" class="d-flex align-items-center text-dark text-decoration-none">
+                <object class="bi me-2" width="32" height="32" data="/icon.svg" />
+                <span class="fs-5 title">Dockge</span>
+            </router-link>
+
+            <div class="d-flex align-items-center gap-2">
+                <a v-if="hasNewVersion" target="_blank" href="https://github.com/louislam/dockge/releases" class="btn btn-sm btn-warning">
+                    <font-awesome-icon icon="arrow-alt-circle-up" />
+                </a>
+
+                <div v-if="$root.loggedIn" class="dropdown dropdown-profile-pic">
+                    <div class="nav-link" data-bs-toggle="dropdown">
+                        <div class="profile-pic">{{ $root.usernameFirstChar }}</div>
+                        <font-awesome-icon icon="angle-down" />
+                    </div>
+
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li>
+                            <i18n-t v-if="$root.username != null" tag="span" keypath="signedInDisp" class="dropdown-item-text">
+                                <strong>{{ $root.username }}</strong>
+                            </i18n-t>
+                            <span v-if="$root.username == null" class="dropdown-item-text">{{ $t("signedInDispDisabled") }}</span>
+                        </li>
+
+                        <li><hr class="dropdown-divider"></li>
+
+                        <li>
+                            <button class="dropdown-item" @click="scanFolder">
+                                <font-awesome-icon icon="arrows-rotate" /> {{ $t("scanFolder") }}
+                            </button>
+                        </li>
+
+                        <li>
+                            <router-link to="/settings" class="dropdown-item" :class="{ active: $route.path.includes('settings') }">
+                                <font-awesome-icon icon="cog" /> {{ $t("Settings") }}
+                            </router-link>
+                        </li>
+
+                        <li>
+                            <button class="dropdown-item" @click="$root.logout">
+                                <font-awesome-icon icon="sign-out-alt" />
+                                {{ $t("Logout") }}
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </header>
+
         <main>
             <div v-if="$root.socketIO.connecting" class="container mt-5">
                 <h4>{{ $t("connecting...") }}</h4>
@@ -92,6 +143,29 @@
             <router-view v-if="$root.loggedIn" />
             <Login v-if="! $root.loggedIn && $root.allowLoginDialog" />
         </main>
+
+        <!-- Mobile Bottom Navigation -->
+        <nav v-if="$root.isMobile && $root.loggedIn" class="bottom-nav">
+            <router-link to="/" class="nav-link">
+                <div><font-awesome-icon icon="home" /></div>
+                {{ $t("home") }}
+            </router-link>
+
+            <router-link to="/list" class="nav-link" :class="{ active: isStacksRoute }">
+                <div><font-awesome-icon icon="list" /></div>
+                {{ $t("stacks") }}
+            </router-link>
+
+            <router-link to="/console" class="nav-link">
+                <div><font-awesome-icon icon="terminal" /></div>
+                {{ $t("console") }}
+            </router-link>
+
+            <router-link to="/settings" class="nav-link" :class="{ active: $route.path.startsWith('/settings') }">
+                <div><font-awesome-icon icon="cog" /></div>
+                {{ $t("Settings") }}
+            </router-link>
+        </nav>
     </div>
 </template>
 
@@ -128,6 +202,14 @@ export default {
             } else {
                 return false;
             }
+        },
+
+        /**
+         * Check whether the current route belongs to the Stacks section on mobile.
+         * @returns {boolean} True when viewing stack list, compose view, or container terminal.
+         */
+        isStacksRoute() {
+            return this.$route.path === "/list" || this.$route.path.startsWith("/compose") || this.$route.path.startsWith("/terminal");
         },
 
     },
@@ -172,19 +254,26 @@ export default {
     width: 100%;
     left: 0;
     background-color: #fff;
+    border-top: 1px solid #dee2e6;
     box-shadow: 0 15px 47px 0 rgba(0, 0, 0, 0.05), 0 5px 14px 0 rgba(0, 0, 0, 0.05);
+    display: flex;
+    align-items: center;
     text-align: center;
     white-space: nowrap;
-    padding: 0 10px env(safe-area-inset-bottom);
+    padding: 0 6px env(safe-area-inset-bottom);
 
     a {
         text-align: center;
-        width: 25%;
-        display: inline-block;
+        flex: 1 1 25%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
         height: 100%;
-        padding: 8px 10px 0;
-        font-size: 13px;
-        color: #c1c1c1;
+        padding: 4px 4px 0;
+        font-size: 12px;
+        line-height: 1.2;
+        color: #8b949e;
         overflow: hidden;
         text-decoration: none;
 
@@ -194,8 +283,31 @@ export default {
         }
 
         div {
-            font-size: 20px;
+            font-size: 18px;
+            margin-bottom: 2px;
         }
+    }
+}
+
+.mobile {
+    main {
+        padding-bottom: calc(76px + env(safe-area-inset-bottom));
+    }
+}
+
+.mobile-header {
+    position: sticky;
+    top: 0;
+    z-index: 999;
+    background-color: #fff;
+
+    .dark & {
+        background-color: $dark-header-bg;
+    }
+
+    .dropdown-profile-pic .nav-link {
+        padding: 0.35rem 0.6rem;
+        border-radius: 50rem;
     }
 }
 
@@ -307,6 +419,7 @@ main {
 
     .bottom-nav {
         background-color: $dark-bg;
+        border-top-color: $dark-border-color;
     }
 }
 </style>
