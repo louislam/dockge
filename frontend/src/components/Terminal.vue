@@ -1,5 +1,5 @@
 <template>
-    <div class="shadow-box">
+    <div class="shadow-box terminal-wrapper" :class="{ 'display-only': mode === 'displayOnly' }">
         <div v-pre ref="terminal" class="main-terminal"></div>
     </div>
 </template>
@@ -71,6 +71,11 @@ export default {
             first: true,
             terminalInputBuffer: "",
             cursorPosition: 0,
+            touchLastY: null,
+            touchScrollAccumulator: 0,
+            resizeObserver: null,
+            lastCols: 0,
+            lastRows: 0,
         };
     },
     created() {
@@ -78,15 +83,18 @@ export default {
     },
     mounted() {
         let cursorBlink = true;
+        let disableStdin = false;
 
         if (this.mode === "displayOnly") {
             cursorBlink = false;
+            disableStdin = true;
         }
 
         this.terminal = new Terminal({
-            fontSize: 14,
+            fontSize: this.$root.isMobile ? 12 : 14,
             fontFamily: "'JetBrains Mono', monospace",
             cursorBlink,
+            disableStdin,
             cols: this.cols,
             rows: this.rows,
         });
@@ -101,10 +109,37 @@ export default {
 
         // Bind to a div
         this.terminal.open(this.$refs.terminal);
-        this.terminal.focus();
+        if (this.mode !== "displayOnly") {
+            this.terminal.focus();
+        }
+
+        // Fit the terminal width to the div container size before writing initial buffer.
+        this.updateTerminalSize();
+        this.$nextTick(() => {
+            this.fitTerminal();
+        });
+
+        if (typeof ResizeObserver !== "undefined" && this.$refs.terminal) {
+            this.resizeObserver = new ResizeObserver(() => {
+                this.fitTerminal();
+            });
+            this.resizeObserver.observe(this.$refs.terminal);
+        }
+
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(() => {
+                this.fitTerminal();
+            });
+        }
 
         // Add right-click context menu handler for paste
         this.$refs.terminal.addEventListener("contextmenu", this.handleContextMenu);
+
+        // Enable touch scrolling for mobile viewports
+        this.$refs.terminal.addEventListener("touchstart", this.handleTouchStart, { passive: true });
+        this.$refs.terminal.addEventListener("touchmove", this.handleTouchMove, { passive: false });
+        this.$refs.terminal.addEventListener("touchend", this.handleTouchEnd, { passive: true });
+        this.$refs.terminal.addEventListener("touchcancel", this.handleTouchEnd, { passive: true });
 
         // Add selection handler for copy to clipboard
         this.terminal.onSelectionChange(() => {
@@ -137,15 +172,22 @@ export default {
                 }
             });
         }
-        // Fit the terminal width to the div container size after terminal is created.
-        this.updateTerminalSize();
     },
 
     unmounted() {
         window.removeEventListener("resize", this.onResizeEvent); // Remove the resize event listener from the window object.
+        if (this.resizeObserver) {
+            this.resizeObserver.disconnect();
+            this.resizeObserver = null;
+        }
         this.$root.unbindTerminal(this.name);
         this.terminal.dispose();
+        this.terminal = null;
         this.$refs.terminal?.removeEventListener("contextmenu", this.handleContextMenu);
+        this.$refs.terminal?.removeEventListener("touchstart", this.handleTouchStart);
+        this.$refs.terminal?.removeEventListener("touchmove", this.handleTouchMove);
+        this.$refs.terminal?.removeEventListener("touchend", this.handleTouchEnd);
+        this.$refs.terminal?.removeEventListener("touchcancel", this.handleTouchEnd);
     },
 
     methods: {
@@ -183,11 +225,8 @@ export default {
         },
 
         mainTerminalConfig() {
-            this.terminal.onKey(e => {
-                // Optional: keep for debugging
-                // console.debug("Encode: " + JSON.stringify(e.key));
-
-                if (e.key === "\r") {
+            this.terminal.onData((data) => {
+                if (data === "\r") {
                     // Return if no input
                     if (this.terminalInputBuffer.length === 0) {
                         return;
@@ -198,10 +237,12 @@ export default {
                     // Remove the input from the terminal
                     this.removeInput();
 
-                    this.$root.emitAgent(this.endpoint, "terminalInput", this.name, buffer + e.key, (err) => {
-                        this.$root.toastError(err.msg);
+                    this.$root.emitAgent(this.endpoint, "terminalInput", this.name, buffer + data, (err) => {
+                        if (err && err.msg) {
+                            this.$root.toastError(err.msg);
+                        }
                     });
-                } else if (e.key === "\u007F") {      // Backspace
+                } else if (data === "\u007F") {      // Backspace
                     if (this.cursorPosition > 0) {
                         // Remove character to the left of cursor
                         const beforeCursor = this.terminalInputBuffer.slice(0, this.cursorPosition - 1);
@@ -212,7 +253,7 @@ export default {
                         // Redraw the line
                         this.terminal.write("\b" + afterCursor + " \b".repeat(afterCursor.length + 1));
                     }
-                } else if (e.key === "\u001B\u005B\u0033\u007E") { // Delete key
+                } else if (data === "\u001B\u005B\u0033\u007E") { // Delete key
                     if (this.cursorPosition < this.terminalInputBuffer.length) {
                         // Remove character to the right of cursor
                         const beforeCursor = this.terminalInputBuffer.slice(0, this.cursorPosition);
@@ -222,46 +263,49 @@ export default {
                         // Redraw the line from cursor position
                         this.terminal.write(afterCursor + " \b".repeat(afterCursor.length + 1));
                     }
-                } else if (e.key === "\u001B\u005B\u0041" || e.key === "\u001B\u005B\u0042") {      // UP OR DOWN
+                } else if (data === "\u001B\u005B\u0041" || data === "\u001B\u005B\u0042") {      // UP OR DOWN
                     // Do nothing
-                } else if (e.key === "\u001B\u005B\u0043") {      // RIGHT
+                } else if (data === "\u001B\u005B\u0043") {      // RIGHT
                     if (this.cursorPosition < this.terminalInputBuffer.length) {
                         this.terminal.write(this.terminalInputBuffer[this.cursorPosition]);
                         this.cursorPosition++;
                     }
-                } else if (e.key === "\u001B\u005B\u0044") {      // LEFT
+                } else if (data === "\u001B\u005B\u0044") {      // LEFT
                     if (this.cursorPosition > 0) {
                         this.terminal.write("\b");
                         this.cursorPosition--;
                     }
-                } else if (e.key === "\u0003") {      // Ctrl + C
+                } else if (data === "\u0003") {      // Ctrl + C
                     console.debug("Ctrl + C");
-                    this.$root.emitAgent(this.endpoint, "terminalInput", this.name, e.key);
+                    this.$root.emitAgent(this.endpoint, "terminalInput", this.name, data);
                     this.removeInput();
-                } else if (e.key === "\u0016" || (e.domEvent?.ctrlKey && e.key.toLowerCase() === "v")) {      // Ctrl + V
+                } else if (data === "\u0016") {      // Ctrl + V
                     this.handlePaste();
-                } else if (e.key === "\u0009" || e.key.startsWith("\u001B")) {      // TAB or other special keys
+                } else if (data === "\u0009" || data.startsWith("\u001B")) {      // TAB or other special keys
                     // Do nothing
                 } else {
+                    const sanitized = data.replace(/[\r\n]/g, "");
+                    if (!sanitized) {
+                        return;
+                    }
                     const textBeforeCursor = this.terminalInputBuffer.slice(0, this.cursorPosition);
                     const textAfterCursor = this.terminalInputBuffer.slice(this.cursorPosition);
-                    this.terminalInputBuffer = textBeforeCursor + e.key + textAfterCursor;
-                    this.terminal.write(e.key + textAfterCursor + "\b".repeat(textAfterCursor.length));
-                    this.cursorPosition++;
+                    this.terminalInputBuffer = textBeforeCursor + sanitized + textAfterCursor;
+                    this.terminal.write(sanitized + textAfterCursor + "\b".repeat(textAfterCursor.length));
+                    this.cursorPosition += sanitized.length;
                 }
             });
         },
 
         interactiveTerminalConfig() {
-            this.terminal.onKey(e => {
-                // Handle Ctrl+V for paste
-                if (e.key === "\u0016" || (e.domEvent?.ctrlKey && e.key.toLowerCase() === "v")) {
+            this.terminal.onData((data) => {
+                if (data === "\u0016") {
                     this.handlePaste();
                     return;
                 }
 
-                this.$root.emitAgent(this.endpoint, "terminalInput", this.name, e.key, (res) => {
-                    if (!res.ok) {
+                this.$root.emitAgent(this.endpoint, "terminalInput", this.name, data, (res) => {
+                    if (res && !res.ok) {
                         this.$root.toastRes(res);
                     }
                 });
@@ -280,16 +324,35 @@ export default {
                 this.terminal.loadAddon(this.terminalFitAddOn);
                 window.addEventListener("resize", this.onResizeEvent);
             }
+            this.fitTerminal();
+        },
+        /**
+         * Fit xterm dimensions to container and notify backend if size changed.
+         * @returns {void}
+         */
+        fitTerminal() {
+            if (!this.terminal || !this.terminalFitAddOn || !this.$refs.terminal) {
+                return;
+            }
+            if (this.$refs.terminal.clientWidth === 0 || this.$refs.terminal.clientHeight === 0) {
+                return;
+            }
             this.terminalFitAddOn.fit();
+            let rows = this.terminal.rows;
+            let cols = this.terminal.cols;
+            if (rows !== this.lastRows || cols !== this.lastCols) {
+                this.lastRows = rows;
+                this.lastCols = cols;
+                if (this.name) {
+                    this.$root.emitAgent(this.endpoint, "terminalResize", this.name, rows, cols);
+                }
+            }
         },
         /**
          * Handles the resize event of the terminal component.
          */
         onResizeEvent() {
-            this.terminalFitAddOn.fit();
-            let rows = this.terminal.rows;
-            let cols = this.terminal.cols;
-            this.$root.emitAgent(this.endpoint, "terminalResize", this.name, rows, cols);
+            this.fitTerminal();
         },
 
         /**
@@ -371,13 +434,81 @@ export default {
                 console.error("Failed to copy to clipboard:", error);
             }
         },
+
+        /**
+         * Track initial touch Y position for terminal scrolling on mobile
+         * @param {TouchEvent} event Touch event
+         * @returns {void}
+         */
+        handleTouchStart(event) {
+            if (event.touches.length !== 1) {
+                this.touchLastY = null;
+                return;
+            }
+            this.touchLastY = event.touches[0].clientY;
+            this.touchScrollAccumulator = 0;
+        },
+
+        /**
+         * Scroll xterm buffer vertically on touch drag
+         * @param {TouchEvent} event Touch event
+         * @returns {void}
+         */
+        handleTouchMove(event) {
+            if (event.touches.length !== 1 || this.touchLastY === null || !this.terminal) {
+                return;
+            }
+
+            const currentY = event.touches[0].clientY;
+            const deltaY = this.touchLastY - currentY;
+            this.touchLastY = currentY;
+
+            const buf = this.terminal.buffer.active;
+            if (!buf || buf.baseY <= 0) {
+                return;
+            }
+
+            const atTop = buf.viewportY <= 0 && deltaY < 0;
+            const atBottom = buf.viewportY >= buf.baseY && deltaY > 0;
+            if (atTop || atBottom) {
+                return;
+            }
+
+            event.preventDefault();
+
+            const el = this.$refs.terminal;
+            const rowHeight = Math.max(12, (el ? el.clientHeight : 240) / Math.max(1, this.terminal.rows));
+            this.touchScrollAccumulator += deltaY;
+
+            const lines = Math.trunc(this.touchScrollAccumulator / rowHeight);
+            if (lines !== 0) {
+                this.terminal.scrollLines(lines);
+                this.touchScrollAccumulator -= lines * rowHeight;
+            }
+        },
+
+        /**
+         * Reset touch scroll tracking state
+         * @returns {void}
+         */
+        handleTouchEnd() {
+            this.touchLastY = null;
+            this.touchScrollAccumulator = 0;
+        },
     }
 };
 </script>
 
 <style scoped lang="scss">
+.terminal-wrapper {
+    overflow: hidden;
+    max-width: 100%;
+}
+
 .main-terminal {
+    width: 100%;
     height: 100%;
+    overflow: hidden;
 }
 </style>
 
@@ -385,5 +516,10 @@ export default {
 .terminal {
     background-color: black !important;
     height: 100%;
+    max-width: 100%;
+}
+
+.display-only .xterm-helper-textarea {
+    display: none;
 }
 </style>
