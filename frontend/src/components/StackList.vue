@@ -10,7 +10,6 @@
                     {{ $t("Select") }}
                 </button>
 
-                <div class="placeholder"></div>
                 <div class="search-wrapper">
                     <a v-if="searchText == ''" class="search-icon">
                         <font-awesome-icon icon="search" />
@@ -18,7 +17,7 @@
                     <a v-if="searchText != ''" class="search-icon" style="cursor: pointer" @click="clearSearchText">
                         <font-awesome-icon icon="times" />
                     </a>
-                    <form>
+                    <form class="search-form" @submit.prevent>
                         <input v-model="searchText" class="form-control search-input" autocomplete="off" />
                     </form>
                 </div>
@@ -117,6 +116,10 @@ export default {
          * @returns {object} Style for stack list
          */
         boxStyle() {
+            if (this.$root.isMobile) {
+                return {};
+            }
+
             if (window.innerWidth > 550) {
                 return {
                     height: `calc(100vh - 160px + ${this.windowTop}px)`,
@@ -126,7 +129,6 @@ export default {
                     height: "calc(100vh - 160px)",
                 };
             }
-
         },
 
         /**
@@ -232,6 +234,10 @@ export default {
         },
 
         stackListStyle() {
+            if (this.$root.isMobile) {
+                return {};
+            }
+
             //let listHeaderHeight = 107;
             let listHeaderHeight = 60;
 
@@ -394,6 +400,11 @@ export default {
     height: calc(100vh - 150px);
     position: sticky;
     top: 10px;
+
+    .mobile & {
+        height: auto;
+        position: static;
+    }
 }
 
 .small-padding {
@@ -416,7 +427,7 @@ export default {
 
 .header-top {
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-end;
     align-items: center;
 }
 
@@ -425,21 +436,31 @@ export default {
     align-items: center;
 }
 
-@media (max-width: 770px) {
-    .list-header {
-        margin: -20px;
-        margin-bottom: 10px;
-        padding: 5px;
-    }
-}
-
 .search-wrapper {
     display: flex;
     align-items: center;
+    width: 100%;
+    justify-content: flex-end;
+
+    .mobile & {
+        justify-content: flex-start;
+    }
+}
+
+.search-form {
+    flex: 1 1 auto;
+    display: flex;
+    justify-content: flex-end;
+
+    .mobile & {
+        justify-content: stretch;
+    }
 }
 
 .search-icon {
-    padding: 10px;
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
     color: #c0c0c0;
 
     // Clear filter button (X)
@@ -455,6 +476,11 @@ export default {
 
 .search-input {
     max-width: 15em;
+
+    .mobile & {
+        max-width: 100%;
+        width: 100%;
+    }
 }
 
 .stack-item {

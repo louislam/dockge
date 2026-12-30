@@ -18,18 +18,21 @@
                     </router-link>
 
                     <!-- Logout Button -->
-                    <a v-if="$root.isMobile && $root.loggedIn && $root.socket.token !== 'autoLogin'" class="logout" @click.prevent="$root.logout">
+                    <a v-if="$root.isMobile && $root.loggedIn && $root.socketIO.token !== 'autoLogin'" class="logout" @click.prevent="$root.logout">
                         <div class="menu-item">
                             <font-awesome-icon icon="sign-out-alt" />
                             {{ $t("Logout") }}
                         </div>
                     </a>
                 </div>
-                <div class="settings-content col-lg-9 col-md-7">
-                    <div v-if="currentPage" class="settings-content-header">
-                        {{ subMenus[currentPage].title }}
+                <div v-if="!$root.isMobile || currentPage" class="settings-content col-lg-9 col-md-7">
+                    <div v-if="currentPage" class="settings-content-header d-flex align-items-center gap-2">
+                        <router-link v-if="$root.isMobile" to="/settings" class="btn btn-sm btn-normal">
+                            <font-awesome-icon icon="arrow-left" />
+                        </router-link>
+                        <span>{{ subMenus[currentPage].title }}</span>
                     </div>
-                    <div class="mx-3">
+                    <div :class="$root.isMobile ? 'mt-3' : 'mx-3'">
                         <router-view v-slot="{ Component }">
                             <transition name="slide-fade" appear>
                                 <component :is="Component" />
@@ -180,6 +183,11 @@ export default {
 .shadow-box-settings {
     padding: 20px;
     min-height: calc(100vh - 155px);
+
+    .mobile & {
+        min-height: auto;
+        padding: 15px;
+    }
 }
 
 footer {
@@ -240,10 +248,15 @@ footer {
         }
 
         .mobile & {
-            padding: 15px 0 0 0;
+            width: 100%;
+            margin-top: 0;
+            margin-right: 0;
+            padding: 0 0 12px 0;
+            font-size: 22px;
 
             .dark & {
                 background-color: transparent;
+                border-bottom: 1px solid $dark-border-color;
             }
         }
     }

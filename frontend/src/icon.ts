@@ -8,6 +8,7 @@ import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 // 2) add the icon name to the library.add() statement below.
 import {
     faArrowAltCircleUp,
+    faArrowLeft,
     faCog,
     faEdit,
     faEye,
@@ -61,6 +62,7 @@ import {
 
 library.add(
     faArrowAltCircleUp,
+    faArrowLeft,
     faCog,
     faEdit,
     faEye,

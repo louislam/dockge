@@ -38,5 +38,11 @@ export default {
 <style lang="scss" scoped>
 .container-fluid {
     width: 98%;
+
+    .mobile & {
+        width: 100%;
+        padding-left: 12px;
+        padding-right: 12px;
+    }
 }
 </style>

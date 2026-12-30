@@ -1,20 +1,20 @@
 <template>
     <div class="shadow-box big-padding mb-3 container">
         <div class="row">
-            <div class="col-5">
+            <div class="col-12 col-sm-5">
                 <h4>{{ name }}</h4>
                 <div class="image mb-2">
                     <span class="me-1">{{ imageName }}:</span><span class="tag">{{ imageTag }}</span>
                 </div>
-                <div v-if="!isEditMode">
-                    <span class="badge me-1" :class="bgStyle">{{ status }}</span>
+                <div v-if="!isEditMode" class="d-flex flex-wrap gap-1">
+                    <span class="badge" :class="bgStyle">{{ status }}</span>
 
                     <a v-for="port in (ports ?? envsubstService.ports)" :key="port" :href="parsePort(port).url" target="_blank">
-                        <span class="badge me-1 bg-secondary">{{ parsePort(port).display }}</span>
+                        <span class="badge bg-secondary">{{ parsePort(port).display }}</span>
                     </a>
                 </div>
             </div>
-            <div class="col-7">
+            <div class="col-12 col-sm-7">
                 <div class="function">
                     <div class="btn-group me-2" role="group">
                         <router-link v-if="!isEditMode && (status === 'running' || status === 'healthy')" class="btn btn-normal" :to="terminalRouteLink" disabled="">
@@ -65,7 +65,7 @@
             </button>
         </div>
         <div v-else-if="statsInstances.length > 0" class="mt-2">
-            <div class="d-flex align-items-center gap-3">
+            <div class="d-flex flex-wrap align-items-center gap-2 gap-sm-3">
                 <template v-if="!expandedStats">
                     <div class="stats">
                         {{ $t('CPU') }}: {{ statsInstances[0].CPUPerc }}
@@ -390,6 +390,7 @@ export default defineComponent({
     .image {
         font-size: 0.8rem;
         color: #6c757d;
+        overflow-wrap: anywhere;
         .tag {
             color: #33383b;
         }
@@ -402,6 +403,25 @@ export default defineComponent({
         width: 100%;
         align-items: center;
         justify-content: end;
+
+        @media (max-width: 575.98px) {
+            justify-content: flex-start;
+            margin-top: 12px;
+
+            .btn-group {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+                margin-right: 0 !important;
+
+                > .btn {
+                    border-radius: 0.375rem !important;
+                    margin-left: 0 !important;
+                    padding-left: 12px;
+                    padding-right: 12px;
+                }
+            }
+        }
     }
 
     .stats {

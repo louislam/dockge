@@ -58,5 +58,10 @@ export default {
 <style scoped lang="scss">
 .terminal {
     height: 410px;
+
+    .mobile & {
+        height: 60vh;
+        min-height: 280px;
+    }
 }
 </style>

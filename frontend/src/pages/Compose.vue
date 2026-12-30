@@ -1,15 +1,21 @@
 <template>
     <transition name="slide-fade" appear>
         <div>
+            <div v-if="$root.isMobile" class="mb-2">
+                <router-link to="/list" class="btn btn-sm btn-normal">
+                    <font-awesome-icon icon="arrow-left" class="me-1" /> {{ $t("stacks") }}
+                </router-link>
+            </div>
+
             <h1 v-if="isAdd" class="mb-3">{{ $t("compose") }}</h1>
-            <h1 v-else class="mb-3">
+            <h1 v-else class="mb-3 stack-title">
                 <Uptime :stack="globalStack" :pill="true" /> {{ stack.name }}
                 <span v-if="$root.agentCount > 1 && endpoint !== ''" class="agent-name">
                     ({{ endpointDisplay }})
                 </span>
             </h1>
 
-            <div v-if="stack.isManagedByDockge" class="mb-3">
+            <div v-if="stack.isManagedByDockge" class="mb-3 compose-actions">
                 <div class="btn-group me-2" role="group">
                     <button v-if="isEditMode" class="btn btn-primary" :disabled="processing" @click="deployStack">
                         <font-awesome-icon icon="rocket" class="me-1" />
@@ -157,12 +163,11 @@
                         <h4 class="mb-3">{{ $t("terminal") }}</h4>
                         <Terminal
                             ref="combinedTerminal"
-                            class="mb-3 terminal"
+                            class="mb-3 terminal combined-terminal"
                             :name="combinedTerminalName"
                             :endpoint="endpoint"
                             :rows="combinedTerminalRows"
                             :cols="combinedTerminalCols"
-                            style="height: 315px;"
                         ></Terminal>
                     </div>
                 </div>
@@ -179,6 +184,7 @@
                             wrap="true"
                             dark="true"
                             tab="true"
+                            :readonly="!isEditMode"
                             :disabled="!isEditMode"
                             :hasFocus="editorFocus"
                             @change="yamlCodeChange"
@@ -853,9 +859,62 @@ export default {
     height: 200px;
 }
 
+.combined-terminal {
+    height: 315px;
+
+    .mobile & {
+        height: 250px;
+    }
+}
+
+.stack-title {
+    overflow-wrap: anywhere;
+}
+
+.compose-actions {
+    .mobile & {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-right: 0 !important;
+
+            > .btn,
+            > .btn-group {
+                border-radius: 0.375rem !important;
+                margin-left: 0 !important;
+            }
+        }
+
+        .btn {
+            padding-left: 12px;
+            padding-right: 12px;
+        }
+    }
+}
+
 .editor-box {
     font-family: 'JetBrains Mono', monospace;
     font-size: 14px;
+
+    .mobile & {
+        font-size: 12px;
+
+        &:not(.edit-mode) :deep(.cm-content) {
+            pointer-events: none;
+            user-select: none;
+            caret-color: transparent;
+        }
+
+        &:not(.edit-mode) :deep(.cm-scroller) {
+            pointer-events: auto;
+            overflow-x: auto;
+        }
+    }
 }
 
 .agent-name {
